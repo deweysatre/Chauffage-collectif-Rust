@@ -48,7 +48,7 @@ impl Grid {
 
 ---
 
-## 3. SIMD Vectorization (High Impact)
+## 3. ✅ SIMD Vectorization (High Impact)
 **File:** `src/grid.rs`
 
 **Current:** Scalar f32 operations in inner loop

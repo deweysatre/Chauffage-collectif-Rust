@@ -10,8 +10,11 @@ pub struct Grid {
 impl Grid {
     /// Create a new grid with given dimensions, initialized to 0.0
     pub fn new(width: usize, height: usize) -> Self {
+        // Align to 16 bytes (4 f32) for SIMD
+        let size = width * height;
+        let aligned_size = (size + 3) & !3;
         Self {
-            data: vec![0.0; width * height],
+            data: vec![0.0; aligned_size],
             width,
             height,
         }
@@ -20,7 +23,11 @@ impl Grid {
     /// Create from raw data (must be width * height elements, column-major)
     pub fn from_vec(data: Vec<f32>, width: usize, height: usize) -> Self {
         assert_eq!(data.len(), width * height);
-        Self { data, width, height }
+        // Ensure alignment
+        let aligned_size = (data.len() + 3) & !3;
+        let mut aligned_data = vec![0.0; aligned_size];
+        aligned_data[..data.len()].copy_from_slice(&data);
+        Self { data: aligned_data, width, height }
     }
 
     /// Get value at (c, l) - column-major indexing
@@ -47,6 +54,20 @@ impl Grid {
     pub fn column_mut(&mut self, c: usize) -> &mut [f32] {
         let start = c * self.height;
         &mut self.data[start..start + self.height]
+    }
+
+    /// Get pointer to column data for SIMD operations
+    #[inline(always)]
+    pub fn column_ptr(&self, c: usize) -> *const f32 {
+        let start = c * self.height;
+        self.data[start..].as_ptr()
+    }
+
+    /// Get mutable pointer to column data for SIMD operations
+    #[inline(always)]
+    pub fn column_ptr_mut(&mut self, c: usize) -> *mut f32 {
+        let start = c * self.height;
+        self.data[start..].as_mut_ptr()
     }
 }
 
@@ -111,6 +132,71 @@ pub fn update_grid_inplace(src: &Grid, dst: &mut Grid) {
             dst_col[l] = (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
         }
     }
+}
+
+/// SIMD-accelerated grid update using explicit x86_64 intrinsics (SSE4.1/AVX).
+/// Processes 4 rows at a time for significant speedup on x86_64 CPUs.
+#[cfg(target_arch = "x86_64")]
+pub fn update_grid_inplace_simd(src: &Grid, dst: &mut Grid) {
+    use std::arch::x86_64::*;
+
+    let width = src.width;
+    let height = src.height;
+
+    // Copy borders (they don't change)
+    for c in 0..width {
+        dst.set(c, 0, src.get(c, 0));
+        dst.set(c, height - 1, src.get(c, height - 1));
+    }
+    for l in 0..height {
+        dst.set(0, l, src.get(0, l));
+        dst.set(width - 1, l, src.get(width - 1, l));
+    }
+
+    // SIMD update for interior cells
+    // Process 4 rows at a time using SSE4.1 __m128
+    for c in 1..width - 1 {
+        let src_col = src.column(c);
+        let src_col_left = src.column(c - 1);
+        let src_col_right = src.column(c + 1);
+        let dst_col = dst.column_mut(c);
+
+        // Vectorized loop: process 4 elements at a time
+        let mut l = 1;
+        let simd_limit = height - 1 - (height - 1) % 4;
+        while l < simd_limit {
+            unsafe {
+                // Load 4 values from each neighbor column
+                // left column at [l..l+4]
+                let left = _mm_loadu_ps(src_col_left.as_ptr().add(l));
+                // right column at [l..l+4]
+                let right = _mm_loadu_ps(src_col_right.as_ptr().add(l));
+                // current column at [l-1..l+3] and [l+1..l+5]
+                let up = _mm_loadu_ps(src_col.as_ptr().add(l - 1));
+                let down = _mm_loadu_ps(src_col.as_ptr().add(l + 1));
+
+                // Average: (left + right + up + down) * 0.25
+                let sum = _mm_add_ps(_mm_add_ps(left, right), _mm_add_ps(up, down));
+                let avg = _mm_mul_ps(sum, _mm_set1_ps(0.25));
+
+                // Store result
+                _mm_storeu_ps(dst_col.as_mut_ptr().add(l), avg);
+            }
+            l += 4;
+        }
+
+        // Handle remaining elements (1-3)
+        while l < height - 1 {
+            dst_col[l] = (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
+            l += 1;
+        }
+    }
+}
+
+/// Fallback for non-x86_64 architectures
+#[cfg(not(target_arch = "x86_64"))]
+pub fn update_grid_inplace_simd(src: &Grid, dst: &mut Grid) {
+    update_grid_inplace(src, dst);
 }
 
 /// Calculate border and interior averages

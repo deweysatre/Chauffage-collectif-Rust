@@ -1,5 +1,5 @@
 use crate::data::{AllData, CycleData, GeneralInfo, GridAverageFinal, TimeData};
-use crate::grid::{Grid, transpose_from_grid, transpose_to_grid, calculate_grid_averages};
+use crate::grid::{Grid, transpose_from_grid, transpose_to_grid, calculate_grid_averages, update_grid_inplace, update_grid_inplace_simd};
 use anyhow::Result;
 use rand::Rng;
 use sdl2::keyboard::Keycode;
@@ -188,7 +188,7 @@ pub fn run_simulation(
                 dt += now.duration_since(last_screen_update).as_secs_f32();
                 last_screen_update = now;
 
-                crate::grid::update_grid_inplace(&grid, &mut grid_next);
+                crate::grid::update_grid_inplace_simd(&grid, &mut grid_next);
                 std::mem::swap(&mut grid, &mut grid_next);
                 iterations += 1;
 
@@ -240,7 +240,7 @@ pub fn run_simulation(
                         crate::events::RawEvent::KeyDown(Keycode::Escape) => running = false,
                         crate::events::RawEvent::KeyDown(Keycode::Space) => {
                             // Step one iteration
-                            crate::grid::update_grid_inplace(&grid, &mut grid_next);
+                            crate::grid::update_grid_inplace_simd(&grid, &mut grid_next);
                             std::mem::swap(&mut grid, &mut grid_next);
                             iterations += 1;
                             if args.do_display {
