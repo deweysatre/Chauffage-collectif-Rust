@@ -13,3 +13,38 @@ anyhow = "1.0"
 
 [target.'cfg(windows)'.dependencies]
 winapi = { version = "0.3", features = ["winuser"] }
+
+# Optimized release profile for maximum performance
+[profile.release]
+opt-level = 3                    # Maximum optimization
+lto = "thin"                     # Thin LTO - faster compilation, good optimization
+codegen-units = 1                # Single codegen unit for better optimization
+panic = "abort"                  # Smaller binary, faster panic handling
+strip = true                     # Strip debug symbols
+debug = false                    # No debug info
+overflow-checks = false          # Disable overflow checks in release
+incremental = true               # Enable incremental for faster rebuilds
+rpath = false                    # No rpath in binary
+
+# Build override for dependencies - use same optimization level
+[profile.release.build-override]
+opt-level = 3
+codegen-units = 1
+strip = true
+debug = false
+overflow-checks = false
+incremental = true
+
+# Enable specific target CPU features if building for known hardware
+# Uncomment and adjust for your target:
+# [target.x86_64-unknown-linux-gnu]
+# rustflags = ["-C", "target-cpu=native", "-C", "target-feature=+avx2,+fma"]
+
+# Dependency optimization (inherits from main release profile)
+[profile.release.package."*"]
+opt-level = 3
+codegen-units = 1
+strip = true
+debug = false
+overflow-checks = false
+incremental = true
