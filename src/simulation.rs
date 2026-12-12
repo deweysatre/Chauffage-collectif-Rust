@@ -1,5 +1,5 @@
 use crate::data::{AllData, CycleData, GeneralInfo, GridAverageFinal, TimeData};
-use crate::grid::transpose_grid;
+use crate::grid::{Grid, transpose_from_grid, transpose_to_grid, calculate_grid_averages};
 use anyhow::Result;
 use rand::Rng;
 use sdl2::keyboard::Keycode;
@@ -42,36 +42,6 @@ pub fn save_data(
     let _verify: AllData = serde_json::from_str(&fs::read_to_string(data_save_name)?)?;
     println!("\nDonnées correctement sauvegardées dans '{}'.", data_save_name);
     Ok(())
-}
-
-/// Calculates border and interior averages for the grid
-pub fn calculate_grid_averages(grid: &[Vec<f32>]) -> GridAverageFinal {
-    let width = grid.len();
-    let height = grid[0].len();
-
-    let mut border_sum = 0.0;
-    let mut border_count = 0;
-    let mut interior_sum = 0.0;
-    let mut interior_count = 0;
-
-    for c in 0..width {
-        for l in 0..height {
-            let val = grid[c][l] as f64;
-            if c == 0 || c == width - 1 || l == 0 || l == height - 1 {
-                border_sum += val;
-                border_count += 1;
-            } else {
-                interior_sum += val;
-                interior_count += 1;
-            }
-        }
-    }
-
-    GridAverageFinal {
-        borders: if border_count > 0 { border_sum / border_count as f64 } else { 0.0 },
-        interior: if interior_count > 0 { interior_sum / interior_count as f64 } else { 0.0 },
-        difference: 0.0, // Will be calculated after
-    }
 }
 
 /// Main simulation runner
@@ -132,33 +102,34 @@ pub fn run_simulation(
 
         // Initialize grid
         let load_file = args.load_grid_from_file.as_deref().filter(|s| !s.eq_ignore_ascii_case("none"));
-        let mut grid: Vec<Vec<f32>> = if let Some(load_file) = load_file {
+        let mut grid: Grid = if let Some(load_file) = load_file {
             println!("Initial data loaded from file: {}", load_file);
             let content = fs::read_to_string(load_file)?;
             let loaded: serde_json::Value = serde_json::from_str(&content)?;
             if let Some(initial_grid) = loaded.get("initial_grid") {
                 let grid_u8: Vec<Vec<u8>> = serde_json::from_value(initial_grid.clone())?;
-                let transposed = transpose_grid(&grid_u8);
-                width = transposed.len();
-                height = transposed[0].len();
+                let transposed = transpose_to_grid(&grid_u8);
+                width = transposed.width;
+                height = transposed.height;
                 transposed
-                    .iter()
-                    .map(|col| col.iter().map(|&v| v as f32).collect())
-                    .collect()
             } else {
-                vec![vec![0.0; height]; width]
+                Grid::new(width, height)
             }
         } else {
             let mut rng = rand::thread_rng();
-            (0..width)
-                .map(|_| (0..height).map(|_| rng.gen_range(0..=255) as f32).collect())
-                .collect()
+            let mut g = Grid::new(width, height);
+            for c in 0..width {
+                for l in 0..height {
+                    g.set(c, l, rng.gen_range(0..=255) as f32);
+                }
+            }
+            g
         };
 
         // Two buffers for in-place updates (avoid allocation in hot loop)
         let mut grid_next = grid.clone();
 
-        let grid_list: Vec<Vec<Vec<u8>>> = Vec::new();
+        let grid_list: Vec<Grid> = Vec::new();
         let cycle_start_time = Instant::now();
         let mut actual_time_ns = 0u64;
 
@@ -322,18 +293,15 @@ pub fn run_simulation(
         );
 
         // Collect grid data
-        let initial_grid_u8: Vec<Vec<u8>> = grid
-            .iter()
-            .map(|col| col.iter().map(|&v| v.clamp(0.0, 255.0) as u8).collect())
-            .collect();
+        let initial_grid_u8 = transpose_from_grid(&grid);
 
-        let grid_average = calculate_grid_averages(&grid);
+        let (borders, interior, difference) = calculate_grid_averages(&grid);
         println!(
             "    Température moyenne bordures : {:.2}°C.\n    Température moyenne intérieur : {:.2}°C.\n    Différence de température : {:.2}°C.\n",
-            grid_average.borders, grid_average.interior, grid_average.borders - grid_average.interior
+            borders, interior, difference
         );
 
-        let final_grid_u8: Vec<Vec<u8>> = initial_grid_u8.clone();
+        let final_grid_u8 = transpose_from_grid(&grid);
 
         let cycle_data = CycleData {
             iterations,
@@ -344,15 +312,15 @@ pub fn run_simulation(
             },
             iterations_per_seconds: iterations_per_second,
             grid_average_final: GridAverageFinal {
-                borders: grid_average.borders,
-                interior: grid_average.interior,
-                difference: grid_average.borders - grid_average.interior,
+                borders,
+                interior,
+                difference,
             },
-            initial_grid: transpose_grid(&initial_grid_u8),
-            grid: transpose_grid(&final_grid_u8),
+            initial_grid: initial_grid_u8,
+            grid: final_grid_u8,
             grid_list: grid_list
                 .into_iter()
-                .map(|g| transpose_grid(&g))
+                .map(|g| transpose_from_grid(&g))
                 .collect(),
         };
 

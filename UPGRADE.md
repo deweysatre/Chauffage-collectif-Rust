@@ -6,7 +6,7 @@ Target: 10,000-50,000+ iterations/sec with optimizations below
 
 ---
 
-## 1. Buffer Reuse in Hot Loop (Highest Impact)
+## 1. ✅ Buffer Reuse in Hot Loop (Highest Impact)
 **File:** `src/grid.rs` + `src/simulation.rs`
 
 **Current:** Allocates new `Vec<Vec<f32>>` every iteration via `grid.to_vec()`
@@ -26,7 +26,7 @@ std::mem::swap(&mut grid_a, &mut grid_b);
 
 ---
 
-## 2. Flat Vec<f32> Instead of Vec<Vec<f32>> (High Impact)
+## 2. ✅ Flat Vec<f32> Instead of Vec<Vec<f32>> (High Impact)
 **File:** `src/grid.rs`, `src/simulation.rs`, `src/display.rs`
 
 **Current:** Column-major `Vec<Vec<f32>>` → scattered heap allocations, poor cache locality

@@ -1,3 +1,4 @@
+use crate::grid::Grid;
 use sdl2::pixels::Color;
 use sdl2::rect::Rect;
 use sdl2::render::Canvas;
@@ -109,7 +110,7 @@ pub fn display_caption(
 /// Updates the display with the current grid state
 pub fn update_display(
     canvas: &mut Canvas<Window>,
-    grid: &[Vec<f32>],
+    grid: &Grid,
     pixel_size: usize,
     _window_width: u32,
     _window_height: u32,
@@ -122,8 +123,8 @@ pub fn update_display(
         canvas.clear();
     }
 
-    let width = grid.len();
-    let height = grid[0].len();
+    let width = grid.width;
+    let height = grid.height;
     let color_lookup = if do_gray_colors {
         &color_lookups.gray
     } else {
@@ -131,8 +132,9 @@ pub fn update_display(
     };
 
     for c in 0..width {
+        let col = grid.column(c);
         for l in 0..height {
-            let val = grid[c][l].clamp(0.0, 255.0) as usize;
+            let val = col[l].clamp(0.0, 255.0) as usize;
             let color = color_lookup[val.min(255)];
             canvas.set_draw_color(color);
             let x = (c * pixel_size) as i32;
