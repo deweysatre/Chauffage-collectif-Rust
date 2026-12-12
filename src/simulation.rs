@@ -155,6 +155,9 @@ pub fn run_simulation(
                 .collect()
         };
 
+        // Two buffers for in-place updates (avoid allocation in hot loop)
+        let mut grid_next = grid.clone();
+
         let grid_list: Vec<Vec<Vec<u8>>> = Vec::new();
         let cycle_start_time = Instant::now();
         let mut actual_time_ns = 0u64;
@@ -214,7 +217,8 @@ pub fn run_simulation(
                 dt += now.duration_since(last_screen_update).as_secs_f32();
                 last_screen_update = now;
 
-                grid = crate::grid::update_grid(&grid);
+                crate::grid::update_grid_inplace(&grid, &mut grid_next);
+                std::mem::swap(&mut grid, &mut grid_next);
                 iterations += 1;
 
                 if args.do_display && (dt >= target_frame_time || iterations == 1) {
@@ -265,7 +269,8 @@ pub fn run_simulation(
                         crate::events::RawEvent::KeyDown(Keycode::Escape) => running = false,
                         crate::events::RawEvent::KeyDown(Keycode::Space) => {
                             // Step one iteration
-                            grid = crate::grid::update_grid(&grid);
+                            crate::grid::update_grid_inplace(&grid, &mut grid_next);
+                            std::mem::swap(&mut grid, &mut grid_next);
                             iterations += 1;
                             if args.do_display {
                                 crate::display::update_display(

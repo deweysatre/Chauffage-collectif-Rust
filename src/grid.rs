@@ -15,6 +15,7 @@ pub fn transpose_grid<T: Clone>(grid: &[Vec<T>]) -> Vec<Vec<T>> {
 
 /// Updates the grid by averaging each cell with its 4 neighbors.
 /// Borders (index 0 and last) are not updated.
+#[allow(dead_code)]
 pub fn update_grid(grid: &[Vec<f32>]) -> Vec<Vec<f32>> {
     let width = grid.len();
     let height = grid[0].len();
@@ -26,4 +27,30 @@ pub fn update_grid(grid: &[Vec<f32>]) -> Vec<Vec<f32>> {
         }
     }
     new_grid
+}
+
+/// In-place grid update: reads from `src`, writes to `dst`.
+/// Reuses allocated buffers to avoid allocation in hot loop.
+pub fn update_grid_inplace(src: &[Vec<f32>], dst: &mut [Vec<f32>]) {
+    let width = src.len();
+    let height = src[0].len();
+    // Copy borders (they don't change)
+    for c in 0..width {
+        dst[c][0] = src[c][0];
+        dst[c][height - 1] = src[c][height - 1];
+    }
+    for l in 0..height {
+        dst[0][l] = src[0][l];
+        dst[width - 1][l] = src[width - 1][l];
+    }
+    // Update interior cells
+    for c in 1..width - 1 {
+        let src_col = &src[c];
+        let src_col_left = &src[c - 1];
+        let src_col_right = &src[c + 1];
+        let dst_col = &mut dst[c];
+        for l in 1..height - 1 {
+            dst_col[l] = (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
+        }
+    }
 }
