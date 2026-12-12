@@ -74,7 +74,8 @@ fn main() -> Result<()> {
     } else {
         args.display_fps
     };
-    println!("Screen refresh rate: {}Hz\n", display_fps);
+    println!("Screen refresh rate: {}Hz", display_fps);
+    println!();
 
     let color_lookups = ColorLookups::new();
 
@@ -96,9 +97,12 @@ fn main() -> Result<()> {
             args.ident_size_spaces,
         )?;
     } else {
-        println!("\nDonnées non sauvegardées car l'option '--do-save-data' est désactivée.");
+        println!();
+        println!("Données non sauvegardées car l'option '--do-save-data' est désactivée.");
     }
 
-    println!("\nLibération de la mémoire...\nArrêt...");
+    println!();
+    println!("Libération de la mémoire...");
+    println!("Arrêt...");
     Ok(())
 }

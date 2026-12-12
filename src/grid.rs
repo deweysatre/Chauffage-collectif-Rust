@@ -27,7 +27,11 @@ impl Grid {
         let aligned_size = (data.len() + 3) & !3;
         let mut aligned_data = vec![0.0; aligned_size];
         aligned_data[..data.len()].copy_from_slice(&data);
-        Self { data: aligned_data, width, height }
+        Self {
+            data: aligned_data,
+            width,
+            height,
+        }
     }
 
     /// Get value at (c, l) - column-major indexing
@@ -42,18 +46,6 @@ impl Grid {
         self.data[c * self.height + l] = v;
     }
 
-    /// Get value without bounds checking (unsafe - caller must ensure valid indices)
-    #[inline(always)]
-    pub unsafe fn get_unchecked(&self, c: usize, l: usize) -> f32 {
-        *self.data.get_unchecked(c * self.height + l)
-    }
-
-    /// Set value without bounds checking (unsafe - caller must ensure valid indices)
-    #[inline(always)]
-    pub unsafe fn set_unchecked(&mut self, c: usize, l: usize, v: f32) {
-        *self.data.get_unchecked_mut(c * self.height + l) = v;
-    }
-
     /// Get entire column as slice
     #[inline(always)]
     pub fn column(&self, c: usize) -> &[f32] {
@@ -66,20 +58,6 @@ impl Grid {
     pub fn column_mut(&mut self, c: usize) -> &mut [f32] {
         let start = c * self.height;
         &mut self.data[start..start + self.height]
-    }
-
-    /// Get pointer to column data for SIMD operations
-    #[inline(always)]
-    pub fn column_ptr(&self, c: usize) -> *const f32 {
-        let start = c * self.height;
-        self.data[start..].as_ptr()
-    }
-
-    /// Get mutable pointer to column data for SIMD operations
-    #[inline(always)]
-    pub fn column_ptr_mut(&mut self, c: usize) -> *mut f32 {
-        let start = c * self.height;
-        self.data[start..].as_mut_ptr()
     }
 }
 
@@ -114,49 +92,6 @@ pub fn transpose_from_grid(grid: &Grid) -> Vec<Vec<u8>> {
         }
     }
     result
-}
-
-/// In-place grid update: reads from `src`, writes to `dst`.
-/// Reuses allocated buffers to avoid allocation in hot loop.
-pub fn update_grid_inplace(src: &Grid, dst: &mut Grid) {
-    let width = src.width;
-    let height = src.height;
-
-    // Copy borders (they don't change)
-    // Top and bottom borders
-    for c in 0..width {
-        dst.set(c, 0, src.get(c, 0));
-        dst.set(c, height - 1, src.get(c, height - 1));
-    }
-    // Left and right borders
-    for l in 0..height {
-        dst.set(0, l, src.get(0, l));
-        dst.set(width - 1, l, src.get(width - 1, l));
-    }
-
-    // Update interior cells - iterate column by column for cache efficiency
-    // Use unsafe unchecked access to eliminate bounds checks in hot loop
-    for c in 1..width - 1 {
-        let base = c * height;
-        let base_left = (c - 1) * height;
-        let base_right = (c + 1) * height;
-        
-        unsafe {
-            for l in 1..height - 1 {
-                let idx = base + l;
-                let idx_left = base_left + l;
-                let idx_right = base_right + l;
-                
-                // Use get_unchecked/set_unchecked to eliminate bounds checks
-                let val = (src.data.get_unchecked(idx_left) 
-                    + src.data.get_unchecked(idx_right)
-                    + src.data.get_unchecked(idx - 1)
-                    + src.data.get_unchecked(idx + 1)) * 0.25;
-                
-                *dst.data.get_unchecked_mut(idx) = val;
-            }
-        }
-    }
 }
 
 /// SIMD-accelerated grid update using explicit x86_64 intrinsics (SSE4.1/AVX).
@@ -212,7 +147,8 @@ pub fn update_grid_inplace_simd(src: &Grid, dst: &mut Grid) {
 
         // Handle remaining elements (1-3)
         while l < height - 1 {
-            dst_col[l] = (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
+            dst_col[l] =
+                (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
             l += 1;
         }
     }
@@ -247,8 +183,16 @@ pub fn calculate_grid_averages(grid: &Grid) -> (f64, f64, f64) {
         }
     }
 
-    let borders = if border_count > 0 { border_sum / border_count as f64 } else { 0.0 };
-    let interior = if interior_count > 0 { interior_sum / interior_count as f64 } else { 0.0 };
+    let borders = if border_count > 0 {
+        border_sum / border_count as f64
+    } else {
+        0.0
+    };
+    let interior = if interior_count > 0 {
+        interior_sum / interior_count as f64
+    } else {
+        0.0
+    };
     let difference = borders - interior;
 
     (borders, interior, difference)

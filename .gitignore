@@ -2,3 +2,4 @@
 Cargo.lock
 *.json
 /python_ver
+launch.sh

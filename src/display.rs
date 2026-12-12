@@ -139,12 +139,7 @@ pub fn update_display(
             canvas.set_draw_color(color);
             let x = (c * pixel_size) as i32;
             let y = (l * pixel_size) as i32;
-            let _ = canvas.fill_rect(Rect::new(
-                x,
-                y,
-                pixel_size as u32,
-                pixel_size as u32,
-            ));
+            let _ = canvas.fill_rect(Rect::new(x, y, pixel_size as u32, pixel_size as u32));
         }
     }
     canvas.present();

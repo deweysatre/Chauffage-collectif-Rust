@@ -1,15 +1,15 @@
 use sdl2::keyboard::Keycode;
 use sdl2::sys::SDL_Event;
-use sdl2::sys::SDL_PeepEvents;
-use sdl2::sys::SDL_PumpEvents;
-use sdl2::sys::SDL_eventaction::SDL_GETEVENT;
-use sdl2::sys::SDL_eventaction::SDL_PEEKEVENT;
 use sdl2::sys::SDL_EventType::SDL_KEYDOWN;
 use sdl2::sys::SDL_EventType::SDL_QUIT;
 use sdl2::sys::SDL_KeyCode::SDLK_ESCAPE;
 use sdl2::sys::SDL_KeyCode::SDLK_LALT;
 use sdl2::sys::SDL_KeyCode::SDLK_RALT;
 use sdl2::sys::SDL_KeyCode::SDLK_SPACE;
+use sdl2::sys::SDL_PeepEvents;
+use sdl2::sys::SDL_PumpEvents;
+use sdl2::sys::SDL_eventaction::SDL_GETEVENT;
+use sdl2::sys::SDL_eventaction::SDL_PEEKEVENT;
 use std::mem;
 
 #[derive(Debug, Clone, Copy)]

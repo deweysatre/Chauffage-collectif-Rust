@@ -1,5 +1,5 @@
 use crate::data::{AllData, CycleData, GeneralInfo, GridAverageFinal, TimeData};
-use crate::grid::{Grid, transpose_from_grid, transpose_to_grid, calculate_grid_averages, update_grid_inplace, update_grid_inplace_simd};
+use crate::grid::{calculate_grid_averages, transpose_from_grid, transpose_to_grid, Grid};
 use anyhow::Result;
 use rand::Rng;
 use sdl2::keyboard::Keycode;
@@ -40,7 +40,11 @@ pub fn save_data(
 
     // Verify by reading back
     let _verify: AllData = serde_json::from_str(&fs::read_to_string(data_save_name)?)?;
-    println!("\nDonnées correctement sauvegardées dans '{}'.", data_save_name);
+    println!();
+    println!(
+        "Données correctement sauvegardées dans '{}'.",
+        data_save_name
+    );
     Ok(())
 }
 
@@ -101,9 +105,13 @@ pub fn run_simulation(
         let mouse_value: Option<u8> = None;
 
         // Initialize grid
-        let load_file = args.load_grid_from_file.as_deref().filter(|s| !s.eq_ignore_ascii_case("none"));
+        let load_file = args
+            .load_grid_from_file
+            .as_deref()
+            .filter(|s| !s.eq_ignore_ascii_case("none"));
         let mut grid: Grid = if let Some(load_file) = load_file {
             println!("Initial data loaded from file: {}", load_file);
+            println!();
             let content = fs::read_to_string(load_file)?;
             let loaded: serde_json::Value = serde_json::from_str(&content)?;
             if let Some(initial_grid) = loaded.get("initial_grid") {
@@ -167,7 +175,11 @@ pub fn run_simulation(
 
         let mut last_screen_update = Instant::now();
         let mut dt = 0.0f32;
-        let display_fps = if args.display_fps <= 0.0 { 60.0 } else { args.display_fps };
+        let display_fps = if args.display_fps <= 0.0 {
+            60.0
+        } else {
+            args.display_fps
+        };
         let target_frame_time = 1.0 / display_fps;
 
         while iterations < iterations_per_cycle && running {
@@ -287,19 +299,21 @@ pub fn run_simulation(
             0.0
         };
 
-        println!(
-            "\nCycle {}:\n    Itérations effectuées : {}.\n    Temps écoulé : {:.2}s.\n    Itérations /s : {:.2}\n",
-            iterations_counts, iterations, actual_time_s, iterations_per_second
-        );
+        println!();
+        println!("Cycle {}:", iterations_counts);
+        println!("    Itérations effectuées : {}.", iterations);
+        println!("    Temps écoulé : {:.2}s.", actual_time_s);
+        println!("    Itérations /s : {:.2}", iterations_per_second);
+        println!();
 
         // Collect grid data
         let initial_grid_u8 = transpose_from_grid(&grid);
 
         let (borders, interior, difference) = calculate_grid_averages(&grid);
-        println!(
-            "    Température moyenne bordures : {:.2}°C.\n    Température moyenne intérieur : {:.2}°C.\n    Différence de température : {:.2}°C.\n",
-            borders, interior, difference
-        );
+        println!("    Température moyenne bordures : {:.2}°C.", borders);
+        println!("    Température moyenne intérieur : {:.2}°C.", interior);
+        println!("    Différence de température : {:.2}°C.", difference);
+        println!();
 
         let final_grid_u8 = transpose_from_grid(&grid);
 
@@ -324,10 +338,9 @@ pub fn run_simulation(
                 .collect(),
         };
 
-        all_data.cycles.insert(
-            format!("iteration_{}", iterations_counts),
-            cycle_data,
-        );
+        all_data
+            .cycles
+            .insert(format!("iteration_{}", iterations_counts), cycle_data);
     }
 
     let total_time_ns = total_start_time.elapsed().as_nanos() as u64;
@@ -346,17 +359,27 @@ pub fn run_simulation(
     all_data.general_info.total_iterations = total_iterations;
     all_data.general_info.total_iterations_per_seconds = total_iterations_per_second;
 
+    println!();
+    println!("Simulation terminée.");
     println!(
-        "\nSimulation terminée.\n    Données sauvegardées dans le fichier : '{}'.\n    Itérations totales effectuées : {}.\n    Temps total écoulé : {:.2}s.\n    Itérations totales /s : {:.2}\n        Objectif : {:.2} itérations /s.\n        Ecart : {:.2} itérations /s.\n    Taille de la grille : {} x {} pixels.\n",
-        args.data_save_name,
-        total_iterations,
-        total_time_s,
-        total_iterations_per_second,
-        args.fps,
-        args.fps - total_iterations_per_second as f32,
-        width,
-        height
+        "    Données sauvegardées dans le fichier : '{}'.",
+        args.data_save_name
     );
+    println!("    Itérations totales effectuées : {}.", total_iterations);
+    println!("    Temps total écoulé : {:.2}s.", total_time_s);
+    println!(
+        "    Itérations totales /s : {:.2}",
+        total_iterations_per_second
+    );
+    if args.do_limit_fps {
+        println!("        Objectif : {:.2} itérations /s.", args.fps);
+        println!(
+            "        Ecart : {:.2} itérations /s.",
+            args.fps - total_iterations_per_second as f32
+        );
+    }
+    println!("    Taille de la grille : {} x {} pixels.", width, height);
+    println!();
 
     Ok(all_data)
 }
