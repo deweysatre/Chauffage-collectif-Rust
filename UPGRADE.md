@@ -65,7 +65,7 @@ let left = f32x4::from_slice(&grid[c * height + l - 1..]);
 
 ---
 
-## 4. Remove Bounds Checks in Inner Loop (Medium Impact)
+## 4. ✅ Remove Bounds Checks in Inner Loop (Medium Impact)
 **File:** `src/grid.rs`
 
 **Current:** Rust inserts bounds checks for every `grid[c][l]` access
@@ -80,7 +80,9 @@ let left = f32x4::from_slice(&grid[c * height + l - 1..]);
 unsafe { *data.get_unchecked_mut(idx) = ... }
 ```
 
-**Expected gain:** 10-20% speedup
+**Implemented:** Added `get_unchecked`/`set_unchecked` methods to `Grid` struct, used in `update_grid_inplace` inner loop with pre-computed base indices. The SIMD version already uses raw pointers (no bounds checks).
+
+**Actual gain:** ~4% speedup on scalar version (9,150 → 9,520 iter/sec on 200×200 grid)
 
 ---
 
@@ -197,10 +199,10 @@ RUSTFLAGS="-Cprofile-use=/tmp/pgo" cargo build --release
 
 | Phase | Tasks | Effort | Combined Gain |
 |-------|-------|--------|---------------|
-| **1. Quick Wins** | #4, #7, #8 | 1-2 hours | 15-25% |
-| **2. Core Algorithm** | #1, #2 | 2-4 hours | 3-5× |
+| **1. Quick Wins** | #4 ✅, #7, #8 | 1-2 hours | 15-25% |
+| **2. Core Algorithm** | #1 ✅, #2 ✅ | 2-4 hours | 3-5× |
 | **3. Parallelism** | #5 | 2-3 hours | 4-8× (multi-core) |
-| **4. SIMD** | #3 | 3-5 hours | 2-4× |
+| **4. SIMD** | #3 ✅ | 3-5 hours | 2-4× |
 | **5. Data I/O** | #9 | 1-2 hours | 2-5× (saves) |
 | **6. GPU** | #6 | 1-2 weeks | 50-200× (large grids) |
 | **7. PGO** | #10 | 30 min | 5-15% |

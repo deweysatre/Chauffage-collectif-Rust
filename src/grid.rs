@@ -42,6 +42,18 @@ impl Grid {
         self.data[c * self.height + l] = v;
     }
 
+    /// Get value without bounds checking (unsafe - caller must ensure valid indices)
+    #[inline(always)]
+    pub unsafe fn get_unchecked(&self, c: usize, l: usize) -> f32 {
+        *self.data.get_unchecked(c * self.height + l)
+    }
+
+    /// Set value without bounds checking (unsafe - caller must ensure valid indices)
+    #[inline(always)]
+    pub unsafe fn set_unchecked(&mut self, c: usize, l: usize, v: f32) {
+        *self.data.get_unchecked_mut(c * self.height + l) = v;
+    }
+
     /// Get entire column as slice
     #[inline(always)]
     pub fn column(&self, c: usize) -> &[f32] {
@@ -123,13 +135,26 @@ pub fn update_grid_inplace(src: &Grid, dst: &mut Grid) {
     }
 
     // Update interior cells - iterate column by column for cache efficiency
+    // Use unsafe unchecked access to eliminate bounds checks in hot loop
     for c in 1..width - 1 {
-        let src_col = src.column(c);
-        let src_col_left = src.column(c - 1);
-        let src_col_right = src.column(c + 1);
-        let dst_col = dst.column_mut(c);
-        for l in 1..height - 1 {
-            dst_col[l] = (src_col_left[l] + src_col_right[l] + src_col[l - 1] + src_col[l + 1]) * 0.25;
+        let base = c * height;
+        let base_left = (c - 1) * height;
+        let base_right = (c + 1) * height;
+        
+        unsafe {
+            for l in 1..height - 1 {
+                let idx = base + l;
+                let idx_left = base_left + l;
+                let idx_right = base_right + l;
+                
+                // Use get_unchecked/set_unchecked to eliminate bounds checks
+                let val = (src.data.get_unchecked(idx_left) 
+                    + src.data.get_unchecked(idx_right)
+                    + src.data.get_unchecked(idx - 1)
+                    + src.data.get_unchecked(idx + 1)) * 0.25;
+                
+                *dst.data.get_unchecked_mut(idx) = val;
+            }
         }
     }
 }
