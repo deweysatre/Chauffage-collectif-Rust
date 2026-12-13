@@ -2,6 +2,7 @@
 # Launch script for Linux (Rust version)
 
 RELEASE=false
+NATIVE=false
 
 # Parse arguments
 for arg in "$@"; do
@@ -10,22 +11,30 @@ for arg in "$@"; do
             RELEASE=true
             shift
             ;;
+        --native)
+            NATIVE=true
+            shift
+            ;;
     esac
 done
 
 clear
 
-CARGO_CMD="cargo run"
+CARGO_CMD="./target/debug/chauffage-collectif"
 if [ "$RELEASE" = true ]; then
-    CARGO_CMD="cargo run --release"
+    CARGO_CMD="./target/release/chauffage-collectif"
 fi
 
-$CARGO_CMD -- \
+if [ "$NATIVE" = true ]; then
+    CARGO_CMD="./target/release-native/chauffage-collectif"
+fi
+
+$CARGO_CMD \
     --height 3 \
     --width 4 \
     --pixel-size 200 \
     --do-auto-resize-pixels true \
-    --iterations-per-cycle 500000 \
+    --iterations-per-cycle 1000000 \
     --max-iteration 5 \
     --do-wait-time false \
     --wait-time 2 \

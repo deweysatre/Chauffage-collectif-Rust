@@ -14,7 +14,9 @@ anyhow = "1.0"
 [target.'cfg(windows)'.dependencies]
 winapi = { version = "0.3", features = ["winuser"] }
 
-# Optimized release profile for maximum performance
+###########
+# Release #
+###########
 [profile.release]
 opt-level = 3                    # Maximum optimization
 lto = "thin"                     # Thin LTO - faster compilation, good optimization
@@ -35,11 +37,6 @@ debug = false
 overflow-checks = false
 incremental = true
 
-# Enable specific target CPU features if building for known hardware
-# Uncomment and adjust for your target:
-# [target.x86_64-unknown-linux-gnu]
-# rustflags = ["-C", "target-cpu=native", "-C", "target-feature=+avx2,+fma"]
-
 # Dependency optimization (inherits from main release profile)
 [profile.release.package."*"]
 opt-level = 3
@@ -48,3 +45,9 @@ strip = true
 debug = false
 overflow-checks = false
 incremental = true
+
+##################
+# Release Native #
+##################
+[profile.release-native]
+inherits = "release"
